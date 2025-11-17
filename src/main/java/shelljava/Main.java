@@ -1,32 +1,15 @@
 package shelljava;
 
-import java.util.Scanner;
+import shelljava.commands.ExitCommand;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        while (true) {
-            printPrompt();
-            String input = getUserInput();
-            System.out.println(input + ": command not found");
-        }
-    }
+        CommandContext context = new CommandContext();
+        CommandRegistry registry = new CommandRegistry();
 
-    private static void printPrompt() {
-        System.out.print("$ ");
-    }
+        registry.registerCommand(new ExitCommand());
 
-    private static String getUserInput() {
-        Scanner scanner = new Scanner(System.in);
-        return scanner.nextLine();
-    }
-
-    private static String[] getTokens(String command) {
-        /*
-        * trim() removes only:
-            leading whitespace (at the beginning), trailing whitespace (at the end)
-            It does not change internal spaces.
-        * split("\\s+") splits a string into tokens where one or more whitespace characters (spaces, tabs, newlines) appear.
-        * */
-        return command.trim().split("\\s+");
+        Shell shell = new Shell(registry, context);
+        shell.start();
     }
 }

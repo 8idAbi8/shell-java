@@ -1,5 +1,6 @@
 package shelljava;
 
+import shelljava.commands.EchoCommand;
 import shelljava.commands.ExitCommand;
 
 public class Main {
@@ -8,6 +9,7 @@ public class Main {
         CommandRegistry registry = new CommandRegistry();
 
         registry.registerCommand(new ExitCommand());
+        registry.registerCommand(new EchoCommand());
 
         Shell shell = new Shell(registry, context);
         shell.start();

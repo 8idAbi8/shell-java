@@ -9,7 +9,7 @@ import shelljava.CommandContext;
  * */
 
 public interface Command {
-    void execute(String[] args, CommandContext context) throws Exception;
+    void execute(String[] args, CommandContext context);
     String getName();
     String getDescription();
 }

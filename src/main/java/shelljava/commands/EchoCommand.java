@@ -5,7 +5,7 @@ import shelljava.CommandContext;
 public class EchoCommand implements Command {
 
     @Override
-    public void execute(String[] args, CommandContext context) throws Exception {
+    public void execute(String[] args, CommandContext context) {
         context.println(String.join(" ", args));
     }
 

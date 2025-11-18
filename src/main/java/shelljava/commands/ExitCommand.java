@@ -4,16 +4,15 @@ import shelljava.CommandContext;
 
 public class ExitCommand implements Command {
     @Override
-    public void execute(String[] args, CommandContext context) throws Exception {
-        int status = 0; // default exit code
+    public void execute(String[] args, CommandContext context) {
+        int status = 0;
 
-        // Check if user provided a status code
         if (args.length > 0) {
             try {
                 status = Integer.parseInt(args[0]);
             } catch (NumberFormatException e) {
                 System.out.println("exit: numeric argument required");
-                status = 1; // invalid argument
+                status = 1;
             }
         }
 

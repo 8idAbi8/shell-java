@@ -26,4 +26,8 @@ public class CommandRegistry {
     public Collection<Command> getAllCommands() {
         return commands.values();
     }
+
+    public boolean hasCommand(String name) {
+        return commands.containsKey(name);
+    }
 }

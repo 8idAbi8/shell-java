@@ -5,9 +5,18 @@ package shelljava;
  * Commands shouldn’t know about internal Shell logic — they operate through a well-defined context
  * */
 
+import java.util.HashMap;
+import java.util.Map;
+
 public class CommandContext {
 
-    private String currentDirectory = System.getProperty("user.dir");
+    private String currentDirectory;
+    private final Map<String, String> env = new HashMap<>();
+
+    public CommandContext() {
+        currentDirectory = System.getProperty("user.dir");
+        env.put("PATH", System.getenv("PATH"));
+    }
 
     public String getCurrentDirectory() {
         return currentDirectory;
@@ -15,6 +24,14 @@ public class CommandContext {
 
     public void setCurrentDirectory(String path) {
         this.currentDirectory = path;
+    }
+
+    public String getEnv(String key) {
+        return env.get(key);
+    }
+
+    public void setEnv(String key, String value) {
+        env.put(key, value);
     }
 
     public void println(String text) {

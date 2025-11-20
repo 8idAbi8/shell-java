@@ -3,8 +3,12 @@ package shelljava.commands;
 import shelljava.CommandContext;
 import shelljava.CommandRegistry;
 
+import java.io.File;
+
 public class TypeCommand implements Command {
+
     private final CommandRegistry registry;
+    private static final boolean IS_WINDOWS = System.getProperty("os.name").toLowerCase().contains("win");
 
     public TypeCommand(CommandRegistry registry) {
         this.registry = registry;
@@ -13,13 +17,65 @@ public class TypeCommand implements Command {
     @Override
     public void execute(String[] args, CommandContext context) {
         if (args.length > 0) {
-            String name = args[0];
+            String commandName = args[0];
 
-            if (registry.hasCommand(name)) {
-                context.println(name + " is a shell builtin");
-            } else {
-                context.println(name + ": not found");
+            // Check built-in commands
+            if (registry.hasCommand(commandName)) {
+                context.println(commandName + " is a shell builtin");
+                return;
             }
+
+            // Search the PATH for an external executable
+            String pathEnv = context.getEnv("PATH");
+            if (pathEnv == null || pathEnv.isEmpty()) {
+                System.out.println(commandName + ": not found");
+                return;
+            }
+
+            String[] directories = pathEnv.split(File.pathSeparator);
+
+            for (String dir : directories) {
+                if (dir.trim().isEmpty()) {
+                    continue;
+                }
+
+                File directory = new File(dir);
+                if (!directory.exists() || !directory.isDirectory()) {
+                    continue;
+                }
+
+                // Check for the executable
+                File executable = findExecutable(directory, commandName);
+
+                if (executable != null && executable.canExecute()) {
+                    context.println(commandName + " is " + executable.getAbsolutePath());
+                    return;
+                }
+                // If exists but not executable, skip and continue
+            }
+            context.println(commandName + ": not found");
+        }
+    }
+
+    /**
+     * Finds the executable file in the given directory.
+     * On Windows, checks for .exe, .bat, .cmd extensions as well.
+     */
+    private static File findExecutable(File directory, String commandName) {
+        if (IS_WINDOWS) {
+            // On Windows, common executable extensions
+            String[] extensions = {"", ".exe", ".bat", ".cmd", ".com"};
+            for (String ext : extensions) {
+                File file = new File(directory, commandName + ext);
+                if (file.exists() && file.isFile()) {
+                    return file;
+                }
+            }
+            return null;
+        } else {
+            // On Unix/Linux, exact name match
+            File file = new File(directory, commandName);
+            return (file.exists() && file.isFile()) ? file : null;
         }
     }
 

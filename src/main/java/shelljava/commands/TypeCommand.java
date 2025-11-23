@@ -64,7 +64,7 @@ public class TypeCommand implements Command {
     private static File findExecutable(File directory, String commandName) {
         if (IS_WINDOWS) {
             // On Windows, common executable extensions
-            String[] extensions = {"", ".exe", ".bat", ".cmd", ".com"};
+            String[] extensions = {".exe", ".bat", ".cmd", ".com"};
             for (String ext : extensions) {
                 File file = new File(directory, commandName + ext);
                 if (file.exists() && file.isFile()) {

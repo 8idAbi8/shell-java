@@ -41,4 +41,8 @@ public class CommandContext {
     public void print(String text) {
         System.out.print(text);
     }
+
+    public void printError(String error) {
+        System.err.print(error);
+    }
 }

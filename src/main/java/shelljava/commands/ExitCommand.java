@@ -11,7 +11,7 @@ public class ExitCommand implements Command {
             try {
                 status = Integer.parseInt(args[0]);
             } catch (NumberFormatException e) {
-                System.out.println("exit: numeric argument required");
+                context.println("exit: numeric argument required");
                 status = 1;
             }
         }

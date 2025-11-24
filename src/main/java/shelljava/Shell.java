@@ -177,7 +177,7 @@ public class Shell {
             // start() is non-blocking (asynchronous) - it returns immediately while the program runs
             // Any errors in launching (file not found, no permissions) throw IOException
             Process process = pb.start();
-            context.println("[DEBUG] Process started, waiting...");
+//            context.println("[DEBUG] Process started, waiting...");
 
             // Wait for the process to complete
             // waitFor() blocks until the external program finishes execution

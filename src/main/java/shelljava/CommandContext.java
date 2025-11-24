@@ -43,6 +43,6 @@ public class CommandContext {
     }
 
     public void printError(String error) {
-        System.err.print(error);
+        System.err.println(error);
     }
 }

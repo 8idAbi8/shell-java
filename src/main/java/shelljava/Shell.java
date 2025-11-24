@@ -20,10 +20,12 @@ import java.util.Scanner;
 public class Shell {
     private final CommandRegistry registry;
     private final CommandContext context;
+    private final Scanner scanner;
 
     public Shell(CommandRegistry registry, CommandContext context) {
         this.registry = registry;
         this.context = context;
+        scanner = new Scanner(System.in);
     }
 
     public void start() {
@@ -31,9 +33,17 @@ public class Shell {
             printPrompt();
 
             String input = getUserInput();
+            if (input == null || input.trim().isEmpty()) {  // Handle empty input
+                continue;
+            }
+
             String[] tokens = getTokens(input);
+            if (tokens.length == 0) {
+                continue;
+            }
+
             String commandName = tokens[0];
-            String[] commandArgs = Arrays.copyOfRange(tokens, 1, tokens.length);
+            String[] commandArgs = Arrays.copyOfRange(tokens, 1, tokens.length);  // safe, even with no args
 
             // Check if it's a builtin
             Command command = registry.getCommand(commandName);
@@ -46,7 +56,7 @@ public class Shell {
             File executable = findInPath(commandName);
             if (executable != null) {
 //                context.println("executable: " + executable);
-                executeExternal(executable.getAbsolutePath(), commandName, commandArgs);
+                executeExternal(executable.getAbsolutePath(), tokens);
                 continue;
             }
 
@@ -107,46 +117,75 @@ public class Shell {
     /**
      * Executes an external program with arguments
      */
-    private void executeExternal(String executablePath, String commandName, String[] args) {
-        try {
-            // Build command: [executable, arg1, arg2, ...]
-            List<String> command = new ArrayList<>();
-            command.add(executablePath);
-            for (String arg : args) {
-                command.add(arg);
+    private void executeExternal(String executablePath, String[] tokens) {
+
+        List<String> command = new ArrayList<>();
+        String commandName = tokens[0];
+        ProcessBuilder pb;
+
+        // Build command: [executable, arg1, arg2, ...] and Create ProcessBuilder with our command
+        if (isWindows()) {
+            String[] windowsTokens = tokens.clone();
+            windowsTokens[0] = executablePath;
+            pb = new ProcessBuilder(windowsTokens);
+        } else {
+            // Linux / macOS → use exec -a to set argv[0] correctly
+
+            // /bin/sh -c "exec -a NEW_ARGV0 program arg1 arg2"
+            // /bin/sh -c "..." - Starts a new shell (/bin/sh) that executes the command string given after -c
+            command.add("/bin/sh");  // starts a new shell (POSIX shell)
+            command.add("-c");       // -c tells the shell to read commands from the following string instead of from a file or interactively.
+
+            // Build: exec -a commandName fullPath arg1 arg2 ...
+            // exec -a NEW_ARGV0 program arg1 arg2 ... is the magic:
+            // exec - replaces the shell with your program (so no extra shell stays running) ;  replaces the current process with a new program (no fork, same PID)
+            // -a NEW_ARGV0 - Sets the first argument (argv[0]) that the program sees to NEW_ARGV0 instead of the actual program name
+            // program (absolute path of the executable) - The actual executable to run
+            // arg1 arg2 ... - Arguments passed to the program (these become argv[1], argv[2], etc.)
+            StringBuilder commandLine = new StringBuilder();
+            commandLine.append("exec -a ").append(commandName).append(" ").append(executablePath);
+
+            for (int i = 1; i < tokens.length; i++) {
+                commandLine.append(" ").append(tokens[i]);
             }
 
-            // Create ProcessBuilder with our command
-            ProcessBuilder pb = new ProcessBuilder(command);
+            command.add(commandLine.toString());
 
-            // Setting Working Directory:
-            // Without this, the external program would run in {command} default directory - Commands using relative paths (like ./script.sh or cat ../file.txt) wouldn't work correctly
-            // The child process should run in the same directory as our shell
-            // This ensures relative paths in commands work as expected
-            pb.directory(new File(context.getCurrentDirectory()));
+            pb = new ProcessBuilder(command);
+        }
 
-            // Configure I/O stream handling
-            // inheritIO() connects the child process's streams directly to our shell's streams:
-            // - stdin: allows the external program to read user input
-            // - stdout: program output appears immediately in the terminal
-            // - stderr: error messages appear immediately in the terminal
-            // This makes the external program behave as if it's part of our shell
-            // What this means:
-            // When the external program writes to stdout → it appears immediately in your terminal
-            // When the external program writes to stderr → it appears immediately in your terminal
-            // When the external program reads from stdin → it gets input from your keyboard*/
-            pb.inheritIO();
+        // Setting Working Directory:
+        // Without this, the external program would run in {command} default directory - Commands using relative paths (like ./script.sh or cat ../file.txt) wouldn't work correctly
+        // The child process should run in the same directory as our shell
+        // This ensures relative paths in commands work as expected
+        pb.directory(new File(context.getCurrentDirectory()));
 
+        // Configure I/O stream handling
+        // inheritIO() connects the child process's streams directly to our shell's streams:
+        // - stdin: allows the external program to read user input
+        // - stdout: program output appears immediately in the terminal
+        // - stderr: error messages appear immediately in the terminal
+        // This makes the external program behave as if it's part of our shell
+        // What this means:
+        // When the external program writes to stdout → it appears immediately in your terminal
+        // When the external program writes to stderr → it appears immediately in your terminal
+        // When the external program reads from stdin → it gets input from your keyboard*/
+        pb.inheritIO();
+
+        try {
             // Start the process: launches the external program
             // start() is non-blocking (asynchronous) - it returns immediately while the program runs
             // Any errors in launching (file not found, no permissions) throw IOException
             Process process = pb.start();
+            context.println("[DEBUG] Process started, waiting...");
 
             // Wait for the process to complete
             // waitFor() blocks until the external program finishes execution
             // without it, our shell would continue immediately and print the next prompt while the program is still running
             // Returns the exit code of the process
             int exitCode = process.waitFor();
+//            System.err.println("[DEBUG] Process exited with code: " + exitCode);
+            // Optionally store: context.setLastExitCode(exitCode);
 
             // Handle (non-zero) exit codes (optional but good practice)
             // Exit codes provide information about how the program terminated:
@@ -158,18 +197,13 @@ public class Shell {
                 // when no matches are found, which is not an error condition)
             }
 
-
         } catch (InterruptedException e) {
             // This occurs if our shell's thread is interrupted while waiting
             // We should restore the interrupt status and notify the user
             Thread.currentThread().interrupt();
             context.printError(commandName + ": interrupted");
-
         } catch (java.io.IOException e) {
             context.printError(commandName + ": cannot execute - " + e.getMessage());
-
-        } catch (Exception e) {
-            context.println(commandName + ": execution failed - " + e.getMessage());
         }
     }
 
@@ -178,7 +212,6 @@ public class Shell {
     }
 
     private String getUserInput() {
-        Scanner scanner = new Scanner(System.in);
         return scanner.nextLine();
     }
 

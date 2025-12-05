@@ -178,6 +178,9 @@ public class Shell {
             // Any errors in launching (file not found, no permissions) throw IOException
             Process process = pb.start();
 //            context.println("[DEBUG] Process started, waiting...");
+//            long childPID = process.pid();  // Java 9+
+//            System.err.println("[DEBUG] Spawned process PID: " + childPID);
+//            System.err.println("[DEBUG] Shell PID: " + ProcessHandle.current().pid());
 
             // Wait for the process to complete
             // waitFor() blocks until the external program finishes execution
@@ -185,6 +188,8 @@ public class Shell {
             // Returns the exit code of the process
             int exitCode = process.waitFor();
 //            System.err.println("[DEBUG] Process exited with code: " + exitCode);
+//            System.err.println("[DEBUG] Process " + childPID + " exited with code: " + exitCode);
+
             // Optionally store: context.setLastExitCode(exitCode);
 
             // Handle (non-zero) exit codes (optional but good practice)
@@ -215,13 +220,55 @@ public class Shell {
         return scanner.nextLine();
     }
 
-    private String[] getTokens(String command) {
-        /*
-        * trim() removes only:
-            leading whitespace (at the beginning), trailing whitespace (at the end)
-            It does not change internal spaces.
-        * split("\\s+") splits a string into tokens where one or more whitespace characters (spaces, tabs, newlines) appear.
-        * */
-        return command.trim().split("\\s+");
+    /* Shell Command Parser (Tokenizer/Lexer) */
+    private String[] getTokens(String input) {
+        // List that will contain all extracted tokens
+        List<String> tokens = new ArrayList<>();
+
+        // Buffer used to build the current token character by character
+        StringBuilder current = new StringBuilder();
+
+        // Flag indicating whether we are inside a single-quoted section
+        boolean inSingleQuote = false;
+
+        /* trim() removes ONLY: - leading whitespace (at the beginning) - trailing whitespace (at the end).
+        It does NOT remove or alter internal spaces.*/
+        input = input.trim();
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            // Handle single quotes
+            if (c == '\'' && !inSingleQuote) {
+                // Opening single quote: from now until the next quote, everything is treated as one token
+                inSingleQuote = true;
+                continue;
+            } else if (c == '\'' && inSingleQuote) {
+                // Closing single quote: return to normal parsing
+                inSingleQuote = false;
+                continue;
+            }
+
+            // If we are NOT inside quotes and encounter whitespace
+            if (!inSingleQuote && Character.isWhitespace(c)) {
+                // This whitespace marks the end of a token,
+                // but only if the buffer actually contains characters
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);   // clear the buffer
+                }
+            } else {
+                // General case: add the character to the current token
+                current.append(c);
+            }
+        }
+
+        // Add last token if exists
+        if (current.length() > 0) {
+            tokens.add(current.toString());
+        }
+
+        // Convert the list to an array
+        return tokens.toArray(new String[0]);
     }
 }

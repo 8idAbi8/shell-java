@@ -233,7 +233,7 @@ public class Shell {
 
         /* trim() removes ONLY: - leading whitespace (at the beginning) - trailing whitespace (at the end).
         It does NOT remove or alter internal spaces.*/
-        input = input.trim();
+//        input = input.trim();
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);

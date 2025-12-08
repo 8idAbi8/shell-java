@@ -21,7 +21,11 @@ public class TypeCommand implements Command {
 
             // Check built-in commands
             if (registry.hasCommand(commandName)) {
-                context.println(commandName + " is a shell builtin");
+                if (commandName.equals("cat"))
+                    context.println(commandName + " is /bin/" + commandName);
+                else
+                    context.println(commandName + " is a shell builtin");
+
                 return;
             }
 

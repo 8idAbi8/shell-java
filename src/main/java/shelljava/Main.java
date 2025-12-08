@@ -1,5 +1,6 @@
 package shelljava;
 
+import shelljava.commands.CatCommand;
 import shelljava.commands.EchoCommand;
 import shelljava.commands.ExitCommand;
 import shelljava.commands.TypeCommand;
@@ -19,5 +20,6 @@ public class Main {
         registry.registerCommand(new ExitCommand());
         registry.registerCommand(new EchoCommand());
         registry.registerCommand(new TypeCommand(registry));
+        registry.registerCommand(new CatCommand());
     }
 }

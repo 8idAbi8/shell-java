@@ -110,10 +110,6 @@ public class Shell {
         }
     }
 
-    private boolean isWindows() {
-        return System.getProperty("os.name").toLowerCase().contains("win");
-    }
-
     /**
      * Executes an external program with arguments
      */
@@ -212,6 +208,64 @@ public class Shell {
         }
     }
 
+    /**
+     * Shell Command Parser (Tokenizer/Lexer)
+     * Parses a command line into tokens, following shell-like rules
+     * for single quotes.
+     *
+     * What this method does:
+     * ---------------------
+     * - Text inside single quotes is treated as literal text.
+     * - Whitespace inside single quotes is preserved.
+     * - Whitespace outside quotes separates tokens.
+     * - Quoted and unquoted text next to each other form one token.
+     */
+    private String[] getTokens(String input) {
+        List<String> tokens = new ArrayList<>();  // List that will contain all extracted tokens
+        StringBuilder current = new StringBuilder();  // This StringBuilder holds the characters of the token, currently being constructed
+        boolean inSingleQuotes = false;  // Flag indicating whether we are inside a single-quoted section
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            // Handle single quotes
+            if (c == '\'') {
+                // Entering or exiting single-quoted mode.
+                // If we encounter a single quote, toggle quote state
+                inSingleQuotes = !inSingleQuotes;
+                // The quote character itself is NOT included in the token.
+                continue;  // move on to the next character
+            }
+
+            /* Handle whitespace characters
+             * Whitespace only acts as a delimiter when we are NOT inside single quotes. */
+            // If we are NOT inside quotes and encounter whitespace
+            if (!inSingleQuotes && Character.isWhitespace(c)) {
+                // This whitespace marks the end of a token,
+                // but only if the buffer actually contains characters
+                if (!current.isEmpty()) {
+                    tokens.add(current.toString());
+                    current.setLength(0);   // clear the buffer
+                }
+                // Ignore extra spaces/tabs between tokens
+                continue;
+            }
+
+            /* Handle normal characters
+             * Any character that reaches this point is part of the current token,
+             * whether we are inside quotes or not. */
+            current.append(c);
+        }
+
+        /* End of input
+         * If there is an unfinished token, add it to the list. */
+        if (!current.isEmpty()) {
+            tokens.add(current.toString());
+        }
+
+        return tokens.toArray(new String[0]);  // Convert the list to an array
+    }
+
     private void printPrompt() {
         context.print("$ ");
     }
@@ -220,55 +274,7 @@ public class Shell {
         return scanner.nextLine();
     }
 
-    /* Shell Command Parser (Tokenizer/Lexer) */
-    private String[] getTokens(String input) {
-        // List that will contain all extracted tokens
-        List<String> tokens = new ArrayList<>();
-
-        // Buffer used to build the current token character by character
-        StringBuilder current = new StringBuilder();
-
-        // Flag indicating whether we are inside a single-quoted section
-        boolean inSingleQuote = false;
-
-        /* trim() removes ONLY: - leading whitespace (at the beginning) - trailing whitespace (at the end).
-        It does NOT remove or alter internal spaces.*/
-//        input = input.trim();
-
-        for (int i = 0; i < input.length(); i++) {
-            char c = input.charAt(i);
-
-            // Handle single quotes
-            if (c == '\'' && !inSingleQuote) {
-                // Opening single quote: from now until the next quote, everything is treated as one token
-                inSingleQuote = true;
-                continue;
-            } else if (c == '\'' && inSingleQuote) {
-                // Closing single quote: return to normal parsing
-                inSingleQuote = false;
-                continue;
-            }
-
-            // If we are NOT inside quotes and encounter whitespace
-            if (!inSingleQuote && Character.isWhitespace(c)) {
-                // This whitespace marks the end of a token,
-                // but only if the buffer actually contains characters
-                if (current.length() > 0) {
-                    tokens.add(current.toString());
-                    current.setLength(0);   // clear the buffer
-                }
-            } else {
-                // General case: add the character to the current token
-                current.append(c);
-            }
-        }
-
-        // Add last token if exists
-        if (current.length() > 0) {
-            tokens.add(current.toString());
-        }
-
-        // Convert the list to an array
-        return tokens.toArray(new String[0]);
+    private boolean isWindows() {
+        return System.getProperty("os.name").toLowerCase().contains("win");
     }
 }

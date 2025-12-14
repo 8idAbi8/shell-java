@@ -20,19 +20,15 @@ public class TypeCommand implements Command {
             String commandName = args[0];
 
             // Check built-in commands
-            if (registry.hasCommand(commandName)) {
-                if (commandName.equals("cat"))
-                    context.println(commandName + " is /bin/" + commandName);
-                else
-                    context.println(commandName + " is a shell builtin");
-
+            if (isBuiltin(commandName)) {
+                printBuiltInInfo(commandName, context);
                 return;
             }
 
             // Search the PATH for an external executable
             String pathEnv = context.getEnv("PATH");
             if (pathEnv == null || pathEnv.isEmpty()) {
-                System.out.println(commandName + ": not found");
+                context.println(commandName + ": not found");
                 return;
             }
 
@@ -81,6 +77,18 @@ public class TypeCommand implements Command {
             File file = new File(directory, commandName);
             return (file.exists() && file.isFile()) ? file : null;
         }
+    }
+
+    private boolean isBuiltin(String commandName) {
+        return this.registry.hasCommand(commandName);
+    }
+
+
+    private void printBuiltInInfo(String commandName, CommandContext context) {
+        if (commandName.equals("cat"))
+            context.println(commandName + " is /bin/" + commandName);
+        else
+            context.println(commandName + " is a shell builtin");
     }
 
     @Override

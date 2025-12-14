@@ -212,35 +212,46 @@ public class Shell {
      * Shell Command Parser (Tokenizer/Lexer)
      * Parses a command line into tokens, following shell-like rules
      * for single quotes.
-     *
+     * <p>
      * What this method does:
      * ---------------------
      * - Text inside single quotes is treated as literal text.
      * - Whitespace inside single quotes is preserved.
      * - Whitespace outside quotes separates tokens.
-     * - Quoted and unquoted text next to each other form one token.
+     * - Quoted and unquoted text next to each other form one token. (quotes only change interpretation, not token boundaries)
      */
     private String[] getTokens(String input) {
         List<String> tokens = new ArrayList<>();  // List that will contain all extracted tokens
         StringBuilder current = new StringBuilder();  // This StringBuilder holds the characters of the token, currently being constructed
         boolean inSingleQuotes = false;  // Flag indicating whether we are inside a single-quoted section
+        boolean inDoubleQuotes = false;  // Flag indicating whether we are inside a double-quoted section
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
             // Handle single quotes
-            if (c == '\'') {
+            if (c == '\'' && !inDoubleQuotes) {
                 // Entering or exiting single-quoted mode.
                 // If we encounter a single quote, toggle quote state
                 inSingleQuotes = !inSingleQuotes;
-                // The quote character itself is NOT included in the token.
-                continue;  // move on to the next character
+                // The quote character itself is NOT included in the token (Because quotes are control characters, not data, they are instructions, not content)
+                // it's only included when inside double quotes
+                if (!inDoubleQuotes)
+                    continue;  // move on to the next character
+            }
+
+            if (c == '\"' && !inSingleQuotes) {
+                inDoubleQuotes = !inDoubleQuotes;
+                continue;
             }
 
             /* Handle whitespace characters
-             * Whitespace only acts as a delimiter when we are NOT inside single quotes. */
+             * Whitespace only acts as a delimiter when we are NOT inside single quotes && NOT inside double quotes.
+             * (A delimiter is something that ends one argument and starts the next; In a shell, spaces normally separate arguments)
+             *  */
             // If we are NOT inside quotes and encounter whitespace
-            if (!inSingleQuotes && Character.isWhitespace(c)) {
+            if ( Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
+                // Finish the current token (if any)
                 // This whitespace marks the end of a token,
                 // but only if the buffer actually contains characters
                 if (!current.isEmpty()) {
@@ -257,8 +268,20 @@ public class Shell {
             current.append(c);
         }
 
+        // Add the last token if the input does not end with whitespace.
         /* End of input
-         * If there is an unfinished token, add it to the list. */
+         * If there is an unfinished token, add it to the list.
+         *
+         * (An UNFINISHED TOKEN means:
+         *   We have collected characters into currentToken, but we never hit
+         *   whitespace that told us to “close” it).
+         * Tokens usually end because of whitespace, the last token ends because input ends; That’s the “unfinished token”.
+         * ex: ls -l
+         *  "ls" → space → token saved
+         *  "-l" → end of input
+         * There is no space after -l, so it never got “closed”.
+         * That’s why we must add it after the loop ends.
+         * */
         if (!current.isEmpty()) {
             tokens.add(current.toString());
         }
